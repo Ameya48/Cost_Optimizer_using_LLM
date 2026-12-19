@@ -1,20 +1,34 @@
 "use client";
 
 import React, { useState } from "react";
+import { IntakeBox } from "@/components/IntakeBox";
+import { ReviewScreen } from "@/components/ReviewScreen";
 import { WorkloadForm } from "@/components/WorkloadForm";
 import { ResultsView } from "@/components/ResultsView";
+import { SaveReportForm } from "@/components/SaveReportForm";
 import {
   OptimizationReport,
   WorkloadLineInput,
   optimizeWorkload,
 } from "@/lib/engine";
+import { IntakeLine } from "@/lib/intake-schema";
 
 export default function Home() {
+  const [intakeLines, setIntakeLines] = useState<IntakeLine[] | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  const [workload, setWorkload] = useState<WorkloadLineInput[] | null>(null);
   const [report, setReport] = useState<OptimizationReport | null>(null);
 
   function handleCalculate(lines: WorkloadLineInput[]) {
-    const result = optimizeWorkload(lines);
-    setReport(result);
+    setWorkload(lines);
+    setReport(optimizeWorkload(lines));
+    setIntakeLines(null);
+    setFallbackNotice(null);
+  }
+
+  function handleFallback(reason: string) {
+    setIntakeLines(null);
+    setFallbackNotice(reason);
   }
 
   return (
@@ -33,10 +47,43 @@ export default function Home() {
           </p>
         </header>
 
-        {report ? (
-          <ResultsView report={report} onEdit={() => setReport(null)} />
+        {report && workload ? (
+          <div className="space-y-8">
+            <ResultsView
+              report={report}
+              onEdit={() => {
+                setReport(null);
+              }}
+            />
+            <SaveReportForm workload={workload} report={report} />
+          </div>
+        ) : intakeLines ? (
+          <ReviewScreen
+            initialLines={intakeLines}
+            onConfirm={handleCalculate}
+            onCancel={() => setIntakeLines(null)}
+          />
         ) : (
-          <WorkloadForm onSubmit={handleCalculate} />
+          <div className="space-y-8">
+            <IntakeBox
+              onExtracted={(lines) => {
+                setFallbackNotice(null);
+                setIntakeLines(lines);
+              }}
+              onFallbackToManual={handleFallback}
+            />
+
+            {fallbackNotice && (
+              <div
+                role="status"
+                className="rounded-lg border border-amber-500/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-200"
+              >
+                {fallbackNotice}
+              </div>
+            )}
+
+            <WorkloadForm onSubmit={handleCalculate} />
+          </div>
         )}
       </div>
     </main>
